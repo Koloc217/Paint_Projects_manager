@@ -71,13 +71,18 @@ def create_project(data: ProjectCreate, db: Session = Depends(get_db)):
     if err:
         return fail(err)
 
+    # Reserve SQLite's writer slot before reading the balance. A second create
+    # waits for this transaction and sees its cost before it can spend tokens.
+    db.connection().exec_driver_sql("BEGIN IMMEDIATE")
     config = load_config()
-    current_tokens, _ = compute_balance(db, config)
     project_cost = to_tokens(config.get("PROJECT_COST", 10), 10)
     dev_mode = config.get("DEV_MODE", False)
 
-    if not dev_mode and current_tokens < project_cost:
-        return fail(tr("err.not_enough_tokens", have=current_tokens, cost=project_cost))
+    if not dev_mode:
+        current_tokens, _ = compute_balance(db, config)
+        if current_tokens < project_cost:
+            db.rollback()
+            return fail(tr("err.not_enough_tokens", have=current_tokens, cost=project_cost))
 
     now = datetime.now()
     new_proj = Project(

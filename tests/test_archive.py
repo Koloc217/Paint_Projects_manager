@@ -3,9 +3,12 @@ import base64
 import io
 import json
 import os
+import sqlite3
 import sys
 import zipfile
+from pathlib import Path
 
+import pytest
 from PIL import Image
 
 from hub.core import archive
@@ -58,6 +61,40 @@ def test_archive_contents(client):
     _no_temp_left()
 
 
+def test_download_fails_if_a_photo_from_the_snapshot_disappears(client, monkeypatch):
+    pid = make_project(client)
+    cover = client.post(f"/api/projects/{pid}/photo", json={"image": _jpeg_url()}).json()["photo"]
+    photo_files = archive._photo_files
+
+    def list_then_delete_cover():
+        files = list(photo_files())
+        assert client.delete(f"/api/projects/{pid}/photo").json()["status"] == "ok"
+        return files
+
+    monkeypatch.setattr(archive, "_photo_files", list_then_delete_cover)
+    response = client.get("/api/archive")
+    assert response.status_code == 409
+    assert cover.lstrip("/") in response.text
+    _no_temp_left()
+
+
+def test_check_and_restore_reject_a_zip_without_a_referenced_photo(client, tmp_path):
+    pid = make_project(client)
+    cover = client.post(f"/api/projects/{pid}/photo", json={"image": _jpeg_url()}).json()["photo"]
+    source = _download(client)
+    incomplete = tmp_path / "missing-photo.zip"
+    with zipfile.ZipFile(io.BytesIO(source)) as zf:
+        entries = {name: zf.read(name) for name in zf.namelist() if name != cover.lstrip("/")}
+    incomplete.write_bytes(_zip(entries))
+    client.post(f"/api/projects/{pid}/rename", json={"name": "After the backup"})
+    with pytest.raises(archive.ArchiveError) as exc:
+        archive.check_archive(incomplete)
+    assert exc.value.key == "archive.err_missing_photo"
+    assert _restore(client, incomplete.read_bytes())["status"] == "error"
+    assert data(client)["projects"][0]["Name"] == "After the backup"
+    _no_temp_left()
+
+
 def test_restore_round_trip(client, config):
     pid = make_project(client, name="Before")
     make_task(client, pid, name="Kept task")
@@ -84,6 +121,46 @@ def test_restore_round_trip(client, config):
     _no_temp_left()
 
 
+@pytest.mark.parametrize("failed_step", ["extract_photo", "commit_database"])
+def test_restore_failure_preserves_live_database_config_and_photos(client, config, monkeypatch, failed_step):
+    pid = make_project(client, name="In archive")
+    photo = client.post(f"/api/projects/{pid}/photo", json={"image": _jpeg_url()}).json()["photo"]
+    path = Path(database.DATA_DIR, photo.lstrip("/"))
+    raw = _download(client)
+    client.post(f"/api/projects/{pid}/rename", json={"name": "Working copy"})
+    config(INITIAL_TOKENS=123)
+    live_photo = path.read_bytes() + b"live"
+    path.write_bytes(live_photo)
+    whole_config = Path(appconfig.CONFIG_FILE).read_bytes()
+
+    if failed_step == "extract_photo":
+        extract_file = archive._extract_file
+
+        def fail_extract(zf, name, destination):
+            if name == photo.lstrip("/"):
+                raise OSError("disk full while staging the cover")
+            extract_file(zf, name, destination)
+
+        monkeypatch.setattr(archive, "_extract_file", fail_extract)
+    else:
+        copy_db = archive._copy_db
+
+        def fail_commit(source, destination):
+            if destination == database.DB_PATH:
+                assert path.read_bytes() != live_photo
+                assert Path(appconfig.CONFIG_FILE).read_bytes() != whole_config
+                raise sqlite3.OperationalError("failed to commit the restored database")
+            copy_db(source, destination)
+
+        monkeypatch.setattr(archive, "_copy_db", fail_commit)
+
+    assert _restore(client, raw)["status"] == "error"
+    assert data(client)["projects"][0]["Name"] == "Working copy"
+    assert Path(appconfig.CONFIG_FILE).read_bytes() == whole_config
+    assert path.read_bytes() == live_photo
+    _no_temp_left()
+
+
 def test_restore_older_schema_is_migrated(client, tmp_path):
     make_project(client)
     raw = _download(client)
@@ -92,7 +169,6 @@ def test_restore_older_schema_is_migrated(client, tmp_path):
     src.write_bytes(raw)
     with zipfile.ZipFile(src) as zf:
         zf.extract("tracker.db", tmp_path)
-    import sqlite3
     conn = sqlite3.connect(tmp_path / "tracker.db")
     conn.execute("PRAGMA user_version = 2")
     conn.commit()

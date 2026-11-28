@@ -18,15 +18,13 @@ config.json goes in whole, so that a restore brings back a working setup: that i
 a private file.
 
 Restore:
-- the archive is checked first (manifest, only known paths, SQLite integrity_check of the database) — nothing
-  is changed if anything is wrong;
+- the database is checked and migrated in a temporary directory, and all restored files are prepared there;
 - the current database is saved to backups/tracker-before-restore-<date>.db;
-- the database is written into the live file with the sqlite3 backup API, so it works while the app runs and on
-  Windows (the file is never replaced, open connections simply see the new content), then brought to the current
-  schema by the regular migrations (an archive from an older version is fine; from a newer one it is refused);
-- photos from the archive are added to photos/ (same names are overwritten). Photos that exist now but are not in
-  the archive are left alone: no row points to them, so the regular orphan check moves them to orphans/ later.
+- photos and settings are installed with rollback copies. Using the SQLite backup API for the last step commits
+  the prepared database without replacing the open file. If installation fails, the previous files are put back.
+- extra photos are left in place for the regular orphan check.
 """
+import contextlib
 import json
 import os
 import shutil
@@ -34,14 +32,19 @@ import sqlite3
 import tempfile
 import zipfile
 from datetime import datetime
+from pathlib import Path
 
-from hub.core.database import DATA_DIR, DB_PATH, engine
+from sqlalchemy import URL, create_engine
+
 from hub.core import migrations
+from hub.core.appconfig import CONFIG_FILE, lock_config
+from hub.core.database import Base, DATA_DIR, DB_PATH, ProgressPhoto, Project, Reference
+from hub.core.filelock import FileLock
 
 FORMAT = 1
 PHOTOS_DIR = os.path.join(DATA_DIR, "photos")
-CONFIG_FILE = os.path.join(DATA_DIR, "config.json")
 BACKUPS_DIR = os.path.join(DATA_DIR, "backups")
+ARCHIVE_LOCK = os.path.join(DATA_DIR, ".archive.lock")
 KEEP_RESTORE_COPIES = 3
 
 # Photos are JPEG/PNG/WebP already: compressing them again only costs time on a Raspberry Pi
@@ -49,7 +52,7 @@ _STORED_EXT = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".avif")
 
 
 class ArchiveError(Exception):
-    """The archive cannot be restored. `key` is a locales.json key, `params` its placeholders."""
+    """An archive operation failed. `key` is a locales.json key, `params` its placeholders."""
 
     def __init__(self, key: str, **params):
         super().__init__(key)
@@ -85,14 +88,14 @@ def archive_name(now: datetime = None) -> str:
     return f"project-hub-{(now or datetime.now()):%Y-%m-%d-%H%M}.zip"
 
 
-def _snapshot_db(dst_path: str) -> None:
-    src = sqlite3.connect(DB_PATH, timeout=30)
-    dst = sqlite3.connect(dst_path)
-    try:
+def _copy_db(src_path: str, dst_path: str) -> None:
+    with contextlib.closing(sqlite3.connect(src_path, timeout=30)) as src, \
+            contextlib.closing(sqlite3.connect(dst_path, timeout=30)) as dst:
         src.backup(dst)
-    finally:
-        dst.close()
-        src.close()
+
+
+def _snapshot_db(dst_path: str) -> None:
+    _copy_db(DB_PATH, dst_path)
 
 
 def _db_info(db_path: str) -> dict:
@@ -122,34 +125,47 @@ def _photo_files():
 
 
 def make_archive(out_path: str) -> dict:
-    """Writes the archive to out_path. Returns the manifest."""
-    tmp_dir = tempfile.mkdtemp(prefix=".archive-", dir=DATA_DIR)
-    try:
+    """Publish a complete ZIP at out_path. Returns the manifest."""
+    with FileLock(ARCHIVE_LOCK), tempfile.TemporaryDirectory(prefix=".archive-", dir=DATA_DIR) as tmp_dir:
         db_copy = os.path.join(tmp_dir, "tracker.db")
         _snapshot_db(db_copy)
-        photos = list(_photo_files())
-        manifest = {
-            "format": FORMAT,
-            "app": "project-hub",
-            "created_at": datetime.now().isoformat(timespec="seconds"),
-            **_db_info(db_copy),
-            "photos": len(photos),
-            "config": os.path.isfile(CONFIG_FILE),
-        }
-        with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
-            zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
-            zf.write(db_copy, "tracker.db")
-            if manifest["config"]:
-                zf.write(CONFIG_FILE, "config.json")
-            for full, rel in photos:
-                kind = zipfile.ZIP_STORED if rel.lower().endswith(_STORED_EXT) else zipfile.ZIP_DEFLATED
-                try:
-                    zf.write(full, rel, compress_type=kind)
-                except OSError:
-                    continue          # deleted between listing and reading: the database no longer needs it
-        return manifest
-    finally:
-        shutil.rmtree(tmp_dir, ignore_errors=True)
+        # Stage the ZIP on the output filesystem, including for CLI exports to another drive.
+        out_path = os.path.abspath(out_path)
+        photos_on_disk = list(_photo_files())
+        out_dir = os.path.dirname(out_path)
+        with tempfile.TemporaryDirectory(prefix=".archive-", dir=out_dir) as out_tmp:
+            staged = os.path.join(out_tmp, "archive.zip")
+            with zipfile.ZipFile(staged, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
+                # The archive can contain credentials from config.json.
+                os.chmod(staged, 0o600)
+                zf.write(db_copy, "tracker.db")
+                with lock_config():
+                    if os.path.isfile(CONFIG_FILE):
+                        zf.write(CONFIG_FILE, "config.json")
+                photos = set()
+                for full, name in photos_on_disk:
+                    if os.path.abspath(full) == out_path:
+                        continue
+                    if _safe_photo_path(name) is None:
+                        raise ArchiveError("archive.err_bad_path", name=name)
+                    kind = zipfile.ZIP_STORED if name.lower().endswith(_STORED_EXT) else zipfile.ZIP_DEFLATED
+                    try:
+                        zf.write(full, name, compress_type=kind)
+                    except FileNotFoundError:
+                        continue  # Missing originals from the snapshot are checked below.
+                    photos.add(name)
+                _require_photos(db_copy, photos)
+                manifest = {
+                    "format": FORMAT,
+                    "app": "project-hub",
+                    "created_at": datetime.now().isoformat(timespec="seconds"),
+                    **_db_info(db_copy),
+                    "photos": len(photos),
+                    "config": "config.json" in zf.namelist(),
+                }
+                zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+            os.replace(staged, out_path)
+            return manifest
 
 
 def _safe_photo_path(name: str):
@@ -162,123 +178,228 @@ def _safe_photo_path(name: str):
     return os.path.join(*parts)
 
 
-def check_archive(zip_path: str) -> dict:
-    """Opens and checks the archive without changing anything. Returns the manifest."""
+@contextlib.contextmanager
+def _open_archive(zip_path: str):
     try:
         zf = zipfile.ZipFile(zip_path)
-    except (zipfile.BadZipFile, OSError):
-        raise ArchiveError("archive.err_not_zip")
+    except (zipfile.BadZipFile, OSError) as exc:
+        raise ArchiveError("archive.err_not_zip") from exc
     with zf:
-        names = zf.namelist()
-        if "manifest.json" not in names or "tracker.db" not in names:
-            raise ArchiveError("archive.err_not_ours")
         try:
-            manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
-        except (ValueError, UnicodeDecodeError):
-            raise ArchiveError("archive.err_not_ours")
-        if not isinstance(manifest, dict) or manifest.get("app") != "project-hub":
-            raise ArchiveError("archive.err_not_ours")
-        if int(manifest.get("format") or 0) > FORMAT:
-            raise ArchiveError("archive.err_newer")
-        for name in names:
-            if name in ("manifest.json", "tracker.db", "config.json") or name.endswith("/"):
-                continue
-            if _safe_photo_path(name) is None:
+            yield zf
+        except (zipfile.BadZipFile, RuntimeError) as exc:
+            raise ArchiveError("archive.err_damaged", name=os.path.basename(zip_path)) from exc
+
+
+def _archive_contents(zf):
+    names = set()
+    photos = {}
+    for info in zf.infolist():
+        if info.is_dir():
+            continue
+        name = info.filename
+        if name in names:
+            raise ArchiveError("archive.err_bad_path", name=name[:80])
+        names.add(name)
+        if name not in ("manifest.json", "tracker.db", "config.json"):
+            rel = _safe_photo_path(name)
+            if rel is None:
                 raise ArchiveError("archive.err_bad_path", name=name[:80])
-        if "config.json" in names:
-            try:
-                cfg = json.loads(zf.read("config.json").decode("utf-8"))
-            except (ValueError, UnicodeDecodeError):
-                raise ArchiveError("archive.err_bad_config")
-            if not isinstance(cfg, dict):
-                raise ArchiveError("archive.err_bad_config")
+            photos[name] = rel
+    if not {"manifest.json", "tracker.db"} <= names:
+        raise ArchiveError("archive.err_not_ours")
+    try:
+        manifest = json.loads(zf.read("manifest.json"))
+    except ValueError as exc:
+        raise ArchiveError("archive.err_not_ours") from exc
+    if not isinstance(manifest, dict) or manifest.get("app") != "project-hub":
+        raise ArchiveError("archive.err_not_ours")
+    version = manifest.get("format", 0)
+    if not isinstance(version, int) or version < 0:
+        raise ArchiveError("archive.err_not_ours")
+    if version > FORMAT:
+        raise ArchiveError("archive.err_newer")
+
+    config_bytes = None
+    if "config.json" in names:
+        config_bytes = zf.read("config.json")
+        try:
+            cfg = json.loads(config_bytes.decode("utf-8"))
+        except ValueError as exc:
+            raise ArchiveError("archive.err_bad_config") from exc
+        if not isinstance(cfg, dict):
+            raise ArchiveError("archive.err_bad_config")
+    return manifest, photos, config_bytes
+
+
+def _extract_file(zf, name: str, target: Path) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with zf.open(name) as src, target.open("wb") as dst:
+        shutil.copyfileobj(src, dst, 1024 * 1024)
+
+
+def _prepare_db(zf, db_path: Path, log) -> None:
+    _extract_file(zf, "tracker.db", db_path)
+    with contextlib.closing(sqlite3.connect(db_path)) as conn:
+        try:
+            if conn.execute("PRAGMA integrity_check").fetchone() != ("ok",):
+                raise ArchiveError("archive.err_bad_db")
+            conn.execute("SELECT id FROM projects LIMIT 0")
+            conn.execute("SELECT id FROM tasks LIMIT 0")
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+        except sqlite3.Error as exc:
+            raise ArchiveError("archive.err_bad_db") from exc
+    if version > migrations.LATEST:
+        raise ArchiveError("archive.err_newer")
+    if version < migrations.LATEST:
+        staged_engine = create_engine(URL.create("sqlite", database=str(db_path)))
+        try:
+            Base.metadata.create_all(staged_engine)
+        finally:
+            staged_engine.dispose()
+        migrations.migrate(db_path, had_data=False, log=log)
+    with contextlib.closing(sqlite3.connect(db_path)) as conn:
+        try:
+            for table in Base.metadata.sorted_tables:
+                columns = ", ".join(c.name for c in table.columns)
+                conn.execute(f"SELECT {columns} FROM {table.name} LIMIT 0")
+        except sqlite3.Error as exc:
+            raise ArchiveError("archive.err_bad_db") from exc
+
+
+def _require_photos(db_path, names) -> None:
+    """Verify original media for every row, including projects in the trash. Previews are optional."""
+    media_columns = ((Project.photo, "photos"), (Reference.filename, "photos/refs"),
+                     (ProgressPhoto.filename, "photos/progress"))
+    with contextlib.closing(sqlite3.connect(db_path)) as conn:
+        for column, folder in media_columns:
+            for (value,) in conn.execute(f"SELECT {column.name} FROM {column.table.name}"):
+                if value:
+                    name = f"{folder}/{os.path.basename(value)}"
+                    if name not in names:
+                        raise ArchiveError("archive.err_missing_photo", name=name)
+
+
+def _check_photos(db_path: Path, manifest: dict, photos: dict) -> None:
+    _require_photos(db_path, photos)
+    if manifest.get("photos", len(photos)) != len(photos):
+        raise ArchiveError("archive.err_damaged", name="manifest.json")
+
+
+def check_archive(zip_path: str) -> dict:
+    """Check the ZIP, its database and the original media using a scratch copy."""
+    with _open_archive(zip_path) as zf, tempfile.TemporaryDirectory(prefix="project-hub-check-") as tmp_dir:
+        manifest, photos, _ = _archive_contents(zf)
+        db_path = Path(tmp_dir, "tracker.db")
+        _prepare_db(zf, db_path, log=lambda _: None)
+        _check_photos(db_path, manifest, photos)
         bad = zf.testzip()
         if bad:
             raise ArchiveError("archive.err_damaged", name=bad[:80])
     return manifest
 
 
-def _check_db_file(db_path: str) -> int:
-    """SQLite integrity check of the database taken from the archive. Returns its schema version."""
-    try:
-        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
-        try:
-            ok = conn.execute("PRAGMA integrity_check").fetchone()[0]
-            if ok != "ok":
-                raise ArchiveError("archive.err_bad_db")
-            conn.execute("SELECT COUNT(*) FROM projects").fetchone()
-            return conn.execute("PRAGMA user_version").fetchone()[0]
-        finally:
-            conn.close()
-    except sqlite3.Error:
-        raise ArchiveError("archive.err_bad_db")
-
-
 def _save_current_db() -> str:
     os.makedirs(BACKUPS_DIR, exist_ok=True)
-    path = os.path.join(BACKUPS_DIR, f"tracker-before-restore-{datetime.now():%Y%m%d-%H%M%S}.db")
-    if os.path.isfile(DB_PATH):
-        _snapshot_db(path)
-    copies = sorted(f for f in os.listdir(BACKUPS_DIR) if f.startswith("tracker-before-restore-"))
-    for old in copies[:-KEEP_RESTORE_COPIES]:
-        try:
-            os.remove(os.path.join(BACKUPS_DIR, old))
-        except OSError:
-            pass
+    if not os.path.isfile(DB_PATH):
+        return ""
+    path = os.path.join(BACKUPS_DIR, f"tracker-before-restore-{datetime.now():%Y%m%d-%H%M%S-%f}.db")
+    with tempfile.TemporaryDirectory(dir=BACKUPS_DIR) as tmp_dir:
+        staged = os.path.join(tmp_dir, "tracker.db")
+        _snapshot_db(staged)
+        os.replace(staged, path)
     return path
 
 
-def restore_archive(zip_path: str, with_config: bool = True, log=print) -> dict:
-    """Replaces the database (and config.json) with the archive's and adds its photos. Returns a summary."""
-    manifest = check_archive(zip_path)
-    tmp_dir = tempfile.mkdtemp(prefix=".restore-", dir=DATA_DIR)
+def _prune_restore_copies() -> None:
+    copies = sorted(f for f in os.listdir(BACKUPS_DIR) if f.startswith("tracker-before-restore-"))
+    for old in copies[:-KEEP_RESTORE_COPIES]:
+        with contextlib.suppress(OSError):
+            os.remove(os.path.join(BACKUPS_DIR, old))
+
+
+@contextlib.contextmanager
+def _install_files(files, log):
+    """Keep rollback copies until the SQLite backup commits."""
+    rollback_dir = Path(tempfile.mkdtemp(prefix=".restore-files-", dir=BACKUPS_DIR))
+    installed = []
+    keep_copies = False
     try:
-        with zipfile.ZipFile(zip_path) as zf:
-            db_tmp = os.path.join(tmp_dir, "tracker.db")
-            with zf.open("tracker.db") as src, open(db_tmp, "wb") as dst:
-                shutil.copyfileobj(src, dst, 1024 * 1024)
-            version = _check_db_file(db_tmp)
-            if version > migrations.LATEST:
-                raise ArchiveError("archive.err_newer")
-
-            # --- from here on the live data changes ---
-            saved = _save_current_db()
-            log(f"[ARCHIVE] current database saved to {saved}")
-            src = sqlite3.connect(db_tmp)
-            dst = sqlite3.connect(DB_PATH, timeout=30)
+        for staged, target in files:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            previous = rollback_dir / target.relative_to(DATA_DIR)
+            if target.is_symlink():
+                raise ArchiveError("archive.err_bad_path", name=target.name)
+            if target.exists():
+                previous.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(target, previous)
+            else:
+                previous = None
+            os.replace(staged, target)
+            installed.append((target, previous))
+        yield
+    except BaseException:
+        for target, previous in reversed(installed):
             try:
-                src.backup(dst)
-            finally:
-                dst.close()
-                src.close()
-            migrations.migrate(DB_PATH, had_data=False, log=log)
-            engine.dispose()                  # pooled connections reopen on the restored file
-
-            photos = 0
-            for info in zf.infolist():
-                rel = _safe_photo_path(info.filename)
-                if rel is None:
-                    continue
-                target = os.path.join(PHOTOS_DIR, rel)
-                os.makedirs(os.path.dirname(target), exist_ok=True)
-                part = target + ".part"
-                with zf.open(info) as src_f, open(part, "wb") as dst_f:
-                    shutil.copyfileobj(src_f, dst_f, 1024 * 1024)
-                os.replace(part, target)
-                photos += 1
-
-            config = False
-            if with_config and "config.json" in zf.namelist():
-                from hub.core.appconfig import save_config
-                save_config(json.loads(zf.read("config.json").decode("utf-8")))
-                config = True
+                if previous is None:
+                    target.unlink(missing_ok=True)
+                else:
+                    os.replace(previous, target)
+            except OSError:
+                keep_copies = True
+                log(f"[ARCHIVE] could not roll back {target}; rollback directory: {rollback_dir}")
+        raise
     finally:
-        shutil.rmtree(tmp_dir, ignore_errors=True)
+        if not keep_copies:
+            shutil.rmtree(rollback_dir, ignore_errors=True)
+
+
+def restore_archive(zip_path: str, with_config: bool = True, log=print) -> dict:
+    """Prepare the archive, then install its files and commit the database. Returns a summary."""
+    with FileLock(ARCHIVE_LOCK), tempfile.TemporaryDirectory(
+        prefix=".restore-", dir=DATA_DIR, ignore_cleanup_errors=True
+    ) as tmp:
+        staging = Path(tmp)
+        with _open_archive(zip_path) as zf:
+            manifest, photos, config_bytes = _archive_contents(zf)
+            unpack_bytes = zf.getinfo("tracker.db").file_size + sum(zf.getinfo(name).file_size for name in photos)
+            if unpack_bytes > shutil.disk_usage(DATA_DIR).free:
+                raise ArchiveError("archive.err_no_space")
+            db_tmp = staging / "tracker.db"
+            _prepare_db(zf, db_tmp, log)
+            _check_photos(db_tmp, manifest, photos)
+
+            files = []
+            photo_root = Path(PHOTOS_DIR)
+            for name, rel in photos.items():
+                target = photo_root / rel
+                if not target.parent.resolve().is_relative_to(photo_root.resolve()):
+                    raise ArchiveError("archive.err_bad_path", name=name[:80])
+                staged = staging / name
+                _extract_file(zf, name, staged)
+                files.append((staged, target))
+
+        config = with_config and config_bytes is not None
+        if config:
+            staged = staging / "config.json"
+            staged.write_bytes(config_bytes)
+            staged.chmod(0o600)
+            files.append((staged, Path(CONFIG_FILE)))
+
+        with lock_config():
+            saved = _save_current_db()
+            if saved:
+                log(f"[ARCHIVE] current database saved to {saved}")
+            with _install_files(files, log):
+                # The SQLite backup commits as one transaction on the destination.
+                _copy_db(db_tmp, DB_PATH)
+        with contextlib.suppress(OSError):
+            _prune_restore_copies()
     summary = {
         "created_at": manifest.get("created_at", ""),
         "projects": manifest.get("projects", 0),
         "tasks": manifest.get("tasks", 0),
-        "photos": photos,
+        "photos": len(photos),
         "config": config,
         "saved_copy": os.path.basename(saved),
     }

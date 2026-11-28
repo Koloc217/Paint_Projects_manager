@@ -25,6 +25,7 @@ scheduler_state.json
 .notify_state.json
 .notify_reports.json
 .notify.lock
+.archive.lock
 .deploy_prev
 
 # tests

@@ -24,15 +24,15 @@
                             <div class="font-semibold text-white">{{ tr('settings.dev_mode') }}</div>
                             <div class="text-xs text-slate-400">{{ tr('settings.dev_mode_hint') }}</div>
                         </div>
-                        <input type="checkbox" id="cfgDevMode" class="w-5 h-5 accent-indigo-500 rounded cursor-pointer ml-3">
+                        <input type="checkbox" id="cfgDevMode" onchange="syncProjectCostInput()" class="w-5 h-5 accent-indigo-500 rounded cursor-pointer ml-3">
                     </label>
 
                     <div class="flex items-center justify-between p-3 bg-slate-900 rounded-xl border border-slate-700">
                         <div>
-                            <div class="text-white font-semibold">{{ tr('settings.project_cost') }}</div>
-                            <div class="text-xs text-slate-400">{{ tr('settings.project_cost_hint') }}</div>
+                            <label for="cfgProjectCost" class="text-white font-semibold">{{ tr('settings.project_cost') }}</label>
+                            <div id="cfgProjectCostHint" class="text-xs text-slate-400">{{ tr('settings.project_cost_hint') }}</div>
                         </div>
-                        <input type="number" id="cfgProjectCost" min="0" step="1" class="w-20 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-center text-amber-400 font-bold outline-none ml-3">
+                        <input type="number" id="cfgProjectCost" min="0" step="1" aria-describedby="cfgProjectCostHint" disabled class="w-20 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-center text-amber-400 font-bold outline-none ml-3">
                     </div>
 
                     <label class="flex items-center justify-between p-3 bg-slate-900 rounded-xl border border-slate-700 cursor-pointer">

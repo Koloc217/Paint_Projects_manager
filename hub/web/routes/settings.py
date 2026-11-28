@@ -43,9 +43,11 @@ def update_config_route(data: ConfigUpdate, background: BackgroundTasks):
         return fail(tr("err.bad_value"))
     if data.date_format is not None and data.date_format not in DATE_FORMATS:
         return fail(tr("err.bad_date_format"))
-    project_cost, err = parse_token_field(data.project_cost)
-    if err:
-        return fail(err)
+    project_cost = None
+    if data.dev_mode and data.project_cost is not None:
+        project_cost, err = parse_token_field(data.project_cost)
+        if err:
+            return fail(err)
 
     with edit_config() as cfg:
         dev_before = bool(cfg.get("DEV_MODE"))
@@ -53,7 +55,8 @@ def update_config_route(data: ConfigUpdate, background: BackgroundTasks):
         for key, day in (data.notify_days or {}).items():
             days[key] = {"enabled": day.enabled, "time": day.time}
         cfg["DEV_MODE"] = data.dev_mode
-        cfg["PROJECT_COST"] = project_cost
+        if project_cost is not None:
+            cfg["PROJECT_COST"] = project_cost
         cfg["DELETE_KEEPS_BALANCE"] = data.delete_keeps_balance
         if data.tg_cleanup is not None:
             cfg["TG_CLEANUP"] = data.tg_cleanup

@@ -16,6 +16,7 @@ Exit code 0 on success, 1 on an error (the reason is printed).
 """
 import argparse
 import os
+import sqlite3
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -57,13 +58,16 @@ def main() -> int:
             print(f"✅ the archive is fine: made {m.get('created_at')}, projects {m.get('projects')}, "
                   f"tasks {m.get('tasks')}, photos {m.get('photos')}")
             return 0
-        ensure_schema()                     # a fresh install: create the database file first
         s = archive.restore_archive(args.path, with_config=not args.no_config)
+        previous = f". Previous database: backups/{s['saved_copy']}" if s["saved_copy"] else ""
         print(f"✅ restored: projects {s['projects']}, tasks {s['tasks']}, photos {s['photos']}"
-              f"{', config.json' if s['config'] else ''}. Previous database: backups/{s['saved_copy']}")
+              f"{', config.json' if s['config'] else ''}{previous}")
         return 0
     except archive.ArchiveError as e:
         print(f"❌ {tr(e.key, **e.params)}")
+        return 1
+    except (OSError, sqlite3.Error) as e:
+        print(f"❌ {e}")
         return 1
 
 
