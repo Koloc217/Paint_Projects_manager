@@ -250,9 +250,11 @@ function renderHall() {
 
     patchList(hallContainer, hallProjs, p => p.ID, p => {
         const pTasks = projectTasks(p.ID);
-        const notesHtml = p.PaintNotes && p.PaintNotes.trim()
-            ? `<div class="mt-3 p-2.5 bg-slate-900/90 border border-amber-500/20 rounded-lg text-xs text-slate-300 font-mono whitespace-pre-wrap"><span class="text-amber-400 font-bold block mb-1">📝 ${tr('recipe.title')}:</span>${esc(p.PaintNotes)}</div>`
-            : `<div class="mt-3 text-xs text-slate-500 italic">${tr('recipe.empty')}</div>`;
+        const latest = p.Progress?.at(-1);
+        const photo = latest?.Thumb || latest?.Url || p.PhotoThumb || p.Photo;
+        const photoHtml = photo
+            ? `<img src="${esc(photo)}" alt="${esc(tr('photo.title'))}" loading="lazy" class="block mt-3 w-full object-contain rounded-lg bg-slate-950" style="height: 9rem">`
+            : '';
 
         return `
         <div class="bg-slate-800/90 rounded-2xl p-5 border border-emerald-500/30 shadow-lg flex flex-col justify-between">
@@ -265,7 +267,7 @@ function renderHall() {
                     ${p.CompletedAt ? `<span>📅 ${tr('project.finish')}: ${formatIsoDate(p.CompletedAt)}</span>` : ''}
                     ${hallSpent(p)}
                 </div>
-                ${notesHtml}
+                ${photoHtml}
             </div>
             <div class="mt-4 pt-3 border-t border-slate-700/50 flex justify-between items-center">
                 <div class="flex items-center gap-2.5">
