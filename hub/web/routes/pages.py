@@ -10,7 +10,7 @@ from hub.core import progress
 from hub.core.appconfig import load_config
 from hub.core.constants import PROJECT_STATUSES, STATUS_FINISHED
 from hub.core.convert import iso_date
-from hub.core.database import Activity, Project, Task
+from hub.core.database import Activity, ProgressPhoto, Project, Task
 from hub.core.i18n import get_lang, table_for, tr
 from hub.core.photofiles import photo_url
 from hub.core.queries import live_project, live_projects
@@ -66,11 +66,21 @@ def _passport_duration(minutes):
 def _passport_details(db, project):
     tasks = db.query(Task).filter_by(project_id=project.id).all()
     photos = [progress.serialize(photo) for photo in reversed(progress.list_photos(db, project.id))]
-    started = db.query(func.min(Activity.created_at)).filter_by(
-        project_id=project.id, kind="project_created",
-    ).scalar()
     completed = project.completed_at
-    days = (completed.date() - started.date()).days if completed and started else None
+    started = None
+    recorded_period = False
+    if completed:
+        events = db.query(func.min(Activity.created_at)).filter(
+            Activity.project_id == project.id, Activity.created_at <= completed,
+        )
+        started = events.filter(Activity.kind == "project_created").scalar()
+        if started is None:
+            first_photo = db.query(func.min(ProgressPhoto.created_at)).filter(
+                ProgressPhoto.project_id == project.id, ProgressPhoto.created_at <= completed,
+            ).scalar()
+            evidence = [events.scalar(), first_photo, *(task.completed_at for task in tasks)]
+            started = min((date for date in evidence if date and date <= completed), default=None)
+            recorded_period = started is not None
     latest_photo = photos[-1]["Url"] if photos else photo_url(project.photo)
     return {
         "tasks": tasks,
@@ -79,8 +89,9 @@ def _passport_details(db, project):
         "done_count": sum(task.status == STATUS_FINISHED for task in tasks),
         "time_spent": _passport_duration((project.extra_spent_min or 0) + sum(task.spent_min or 0 for task in tasks)),
         "completed": iso_date(completed),
-        "period_start": iso_date(started) if days is not None and days >= 0 else None,
-        "period_days": days,
+        "period_start": iso_date(started),
+        "period_days": (completed.date() - started.date()).days if started else None,
+        "recorded_period": recorded_period,
         "priority_key": _PASSPORT_PRIORITIES.get(project.priority),
         "status_key": f"status.{project.status}" if project.status in PROJECT_STATUSES else None,
         "duration": _passport_duration,

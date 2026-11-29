@@ -1032,7 +1032,7 @@
                     <div class="archive-details">
                         <span class="footer-meta-item">{{ tr('passport.database_record') }} <strong id="pDbRecord">tracker.db / #{{ project.id }}</strong></span>
                         <span class="footer-meta-sep">•</span>
-                        <span class="footer-meta-item">{{ tr('passport.work_period') }}
+                        <span class="footer-meta-item">{{ tr('passport.recorded_period') if recorded_period else tr('passport.work_period') }}
                             <strong id="pDatesRange">{% if period_start %}<time datetime="{{ period_start }}">{{ period_start }}</time> — <time datetime="{{ completed }}">{{ completed }}</time> ({{ tr('passport.days', n=period_days) }}){% else %}{{ tr('passport.unavailable') }}{% endif %}</strong>
                         </span>
                     </div>
