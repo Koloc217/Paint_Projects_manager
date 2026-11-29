@@ -1,5 +1,5 @@
 """Request bodies of the JSON API."""
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel
 
@@ -23,6 +23,10 @@ class ProjectEdit(BaseModel):
     priority: str
     estimate: Optional[str] = None
     token_reward: Optional[float] = None    # a whole number (checked by parse_token_field); None: leave the reward as is
+    tags: Any = None                         # None: keep the tags, an empty list clears them
+
+class ProjectTags(BaseModel):
+    tags: Any = None                          # validated by validate_tags to provide localized errors
 
 class ProjectRename(BaseModel):
     name: str

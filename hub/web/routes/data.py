@@ -53,6 +53,7 @@ def collect_data(db: Session) -> dict:
         "Estimate": iso_date(p.estimate),
         "Token Reward": to_tokens(p.token_reward),
         "PaintNotes": p.paint_notes or "",
+        "Tags": p.tags,
         "Photo": photo_url(p.photo, covers),
         "PhotoThumb": photo_thumb_url(p.photo, covers),
         "ExtraSpent": int(p.extra_spent_min or 0),

@@ -268,7 +268,11 @@ function renderHall() {
                 ${notesHtml}
             </div>
             <div class="mt-4 pt-3 border-t border-slate-700/50 flex justify-between items-center">
-                <button onclick="openProjectDetails('${p.ID}')" class="text-xs text-indigo-400 hover:text-indigo-300">${tr('project.open_card')}</button>
+                <div class="flex items-center gap-2.5">
+                    <button onclick="openProjectDetails('${p.ID}')" class="text-xs text-indigo-400 hover:text-indigo-300">${tr('project.open_card')}</button>
+                    <span class="text-slate-600">·</span>
+                    <button onclick="openPrintCard('${p.ID}')" class="text-xs text-emerald-400 hover:text-emerald-300 flex items-center gap-1" title="${esc(tr('passport.open'))}">🖨️ <span>PDF</span></button>
+                </div>
                 <button onclick="updateProjectStatus('${p.ID}', 'in_work')" class="text-xs px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg transition-colors">↩️ ${tr('project.reopen')}</button>
             </div>
         </div>`;

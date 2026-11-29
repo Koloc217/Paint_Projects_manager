@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ tr('passport.title') }}</title>
+    <link rel="stylesheet" href="{{ static_url('fonts/fonts.css') }}">
+    <style>
+        /* =====================================================================
+           PROJECT HUB — PRINTABLE COMPLETED PROJECT CARD (PASSPORT & SHOWCASE)
+           ===================================================================== */
+        :root {
+            --bg-page: #090d16;
+            --card-bg: #ffffff;
+            --card-text: #0f172a;
+            --card-text-muted: #64748b;
+            --card-border: #cbd5e1;
+            --primary: #4338ca;
+            --primary-light: #eef2ff;
+            --accent-gold: #b45309;
+            --accent-gold-light: #fef3c7;
+            --accent-gold-border: #d97706;
+            --accent-emerald: #047857;
+            --accent-emerald-light: #d1fae5;
+            --border-subtle: #e2e8f0;
+            --badge-bg: #f8fafc;
+            --recipe-bg: #fffbeb;
+            --recipe-border: #f59e0b;
+            --box-bg: #f8fafc;
+        }
+
+        body.theme-dark {
+            --card-bg: #0b1120;
+            --card-text: #f8fafc;
+            --card-text-muted: #94a3b8;
+            --card-border: #334155;
+            --primary-light: #1e1b4b;
+            --accent-gold-light: #451a03;
+            --accent-gold: #f59e0b;
+            --accent-gold-border: #b45309;
+            --accent-emerald: #10b981;
+            --accent-emerald-light: #064e3b;
+            --border-subtle: #1e293b;
+            --badge-bg: #1e293b;
+            --recipe-bg: #1e1b18;
+            --recipe-border: #d97706;
+            --box-bg: #111827;
+        }
+
+        body.theme-blueprint {
+            --card-bg: #082138;
+            --card-text: #f0f9ff;
+            --card-text-muted: #7dd3fc;
+            --card-border: #0284c7;
+            --primary: #38bdf8;
+            --primary-light: #075985;
+            --accent-gold: #38bdf8;
+            --accent-gold-light: #0c4a6e;
+            --accent-gold-border: #38bdf8;
+            --accent-emerald: #38bdf8;
+            --accent-emerald-light: #0369a1;
+            --border-subtle: #0369a1;
+            --badge-bg: #0c2f4d;
+            --recipe-bg: #0a2540;
+            --recipe-border: #38bdf8;
+            --box-bg: #0a2540;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        img {
+            image-orientation: from-image;
+        }
+
+        body {
+            background-color: var(--bg-page);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            color: #f8fafc;
+            padding: 20px clamp(8px, 2vw, 16px);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .toolbar {
+            width: 100%;
+            max-width: 1140px;
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(14px);
+            border: 1px solid #334155;
+            border-radius: 14px;
+            padding: 12px 18px;
+            margin: 0 auto 20px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+            z-index: 100;
+        }
+
+        .toolbar-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            min-width: 0;
+        }
+
+        .toolbar-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #f8fafc;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .toolbar-label {
+            font-size: 11.5px;
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+        .select-input {
+            background: #1e293b;
+            color: #f8fafc;
+            border: 1px solid #475569;
+            padding: 6px 10px;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 500;
+            outline: none;
+            cursor: pointer;
+            max-width: min(260px, 100%);
+        }
+        .select-input:focus {
+            border-color: #6366f1;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12.5px;
+            font-weight: 600;
+            padding: 7px 14px;
+            border-radius: 7px;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: all 0.15s ease-in-out;
+            user-select: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: #ffffff;
+            box-shadow: 0 4px 10px rgba(16, 185, 129, 0.3);
+        }
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #059669 0%, #047857 100%);
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: #334155;
+            color: #e2e8f0;
+            border-color: #475569;
+        }
+        .btn-secondary:hover {
+            background: #475569;
+            color: #ffffff;
+        }
+
+        .print-page-wrapper {
+            width: 100%;
+            max-width: 1140px;
+            margin-inline: auto;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            border-radius: 12px;
+            background: var(--card-bg);
+        }
+
+        @media screen {
+            body.format-portrait .print-page-wrapper,
+            body.format-postcard .print-page-wrapper {
+                max-width: 210mm;
+            }
+        }
+
+        .card-page {
+            padding: clamp(6px, 2.5vw, 9mm);
+            background-color: var(--card-bg);
+            color: var(--card-text);
+            border-radius: inherit;
+        }
+
+        body.theme-blueprint .card-page {
+            background-image:
+                linear-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(56, 189, 248, 0.08) 1px, transparent 1px);
+            background-size: 5mm 5mm;
+        }
+
+        .card-frame {
+            border: 2px solid var(--card-border);
+            border-radius: 8px;
+            padding: 10px 12px;
+            position: relative;
+        }
+
+        .corner-notch {
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            border-color: var(--accent-gold);
+            pointer-events: none;
+        }
+        .corner-tl { top: -2px; left: -2px; border-top: 3px solid var(--accent-gold); border-left: 3px solid var(--accent-gold); }
+        .corner-tr { top: -2px; right: -2px; border-top: 3px solid var(--accent-gold); border-right: 3px solid var(--accent-gold); }
+        .corner-bl { bottom: -2px; left: -2px; border-bottom: 3px solid var(--accent-gold); border-left: 3px solid var(--accent-gold); }
+        .corner-br { bottom: -2px; right: -2px; border-bottom: 3px solid var(--accent-gold); border-right: 3px solid var(--accent-gold); }
+
+        .header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid var(--border-subtle);
+            padding-bottom: 7px;
+            margin-bottom: 9px;
+            gap: 12px;
+        }
+
+        .brand-badge {
+            font-family: "JetBrains Mono", "Courier New", monospace;
+            font-size: 9px;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--card-text-muted);
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 3px;
+        }
+
+        .brand-badge .dot {
+            width: 6px;
+            height: 6px;
+            background-color: var(--accent-emerald);
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .project-title {
+            font-size: 21px;
+            font-weight: 800;
+            line-height: 1.2;
+            color: var(--card-text);
+            margin-bottom: 4px;
+            outline: none;
+            overflow-wrap: anywhere;
+        }
+
+        .project-meta-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            align-items: center;
+        }
+
+        .pill {
+            font-size: 8.5px;
+            font-weight: 600;
+            padding: 2px 5.5px;
+            border-radius: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            max-width: 100%;
+            overflow-wrap: anywhere;
+        }
+
+        .pill-id {
+            background: var(--badge-bg);
+            color: var(--card-text-muted);
+            border: 1px solid var(--border-subtle);
+            font-family: "JetBrains Mono", monospace;
+        }
+
+        .pill-status {
+            background: var(--accent-emerald-light);
+            color: var(--accent-emerald);
+            border: 1px solid var(--accent-emerald);
+            font-weight: 700;
+        }
+
+        .pill-tokens {
+            background: var(--accent-gold-light);
+            color: var(--accent-gold);
+            border: 1px solid var(--accent-gold-border);
+            font-weight: 700;
+        }
+
+        .pill-priority {
+            background: var(--primary-light);
+            color: var(--primary);
+            border: 1px solid var(--primary);
+        }
+
+        .header-left {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            flex: 1 1 24rem;
+            min-width: 0;
+        }
+
+        .header-right {
+            min-width: 0;
+        }
+
+        .header-stats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 14px;
+            text-align: right;
+        }
+
+        .stat-box {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .stat-value {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--card-text);
+            font-family: "JetBrains Mono", monospace;
+        }
+
+        .stat-label {
+            font-size: 8.5px;
+            color: var(--card-text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .content-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+            gap: 10px;
+            align-items: stretch;
+        }
+
+        @media screen {
+            body.format-portrait .content-grid {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            body.format-portrait .left-col {
+                grid-template-rows: auto auto;
+            }
+
+            body.format-portrait .hero-photo-wrapper {
+                aspect-ratio: 4 / 3;
+            }
+
+            body.format-portrait .header-left {
+                flex-basis: 100%;
+            }
+
+            body.format-portrait .header-stats {
+                text-align: left;
+            }
+        }
+
+        .left-col {
+            display: grid;
+            grid-template-rows: minmax(0, 1fr) auto;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .hero-photo-wrapper {
+            position: relative;
+            background: var(--box-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 7px;
+            overflow: hidden;
+            min-height: 8rem;
+            display: grid;
+            place-items: center;
+        }
+
+        .hero-img {
+            /* The right column drives the grid height instead of the image's intrinsic size. */
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: 50% 35%;
+            image-orientation: from-image;
+            display: block;
+        }
+
+        .photo-fallback {
+            padding: 12px;
+            color: var(--card-text-muted);
+            text-align: center;
+            font-size: 12px;
+        }
+
+        .hero-overlay-tag {
+            position: absolute;
+            bottom: 7px;
+            left: 7px;
+            max-width: calc(100% - 14px);
+            overflow-wrap: anywhere;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(4px);
+            color: #ffffff;
+            font-size: 9px;
+            padding: 2.5px 7px;
+            border-radius: 4px;
+            font-family: "JetBrains Mono", monospace;
+            letter-spacing: 0.5px;
+            z-index: 2;
+        }
+
+        .hero-change-btn {
+            position: absolute;
+            top: 7px;
+            right: 7px;
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(6px);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            font-size: 10px;
+            font-weight: 600;
+            padding: 4px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            z-index: 3;
+        }
+        .hero-change-btn:hover {
+            background: #4f46e5;
+            border-color: #6366f1;
+            transform: translateY(-1px);
+        }
+
+        .progress-gallery-box {
+            background: var(--box-bg);
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            padding: 4px 6px;
+        }
+
+        .box-title {
+            font-size: 8.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--card-text-muted);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 2px 8px;
+            margin-bottom: 4px;
+        }
+
+        .progress-thumbs-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 6rem), 1fr));
+            gap: 4px;
+            align-items: start;
+        }
+
+        .thumb-item {
+            position: relative;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            cursor: pointer;
+            box-sizing: border-box;
+            transition: transform 0.12s ease;
+            border: 0;
+            background: transparent;
+            font: inherit;
+        }
+        .thumb-item:hover .thumb-frame {
+            transform: scale(1.02);
+            border-color: #6366f1;
+        }
+
+        .thumb-frame {
+            width: 100%;
+            aspect-ratio: 4 / 3;
+            background: #1e293b;
+            border: 1px solid var(--border-subtle);
+            border-radius: 4px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            transition: all 0.12s ease;
+        }
+
+        .thumb-frame img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            image-orientation: from-image;
+            display: block;
+        }
+
+        .thumb-label {
+            margin-top: 2px;
+            font-size: 7px;
+            line-height: 1.15;
+            color: var(--card-text-muted);
+            text-align: center;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            word-break: break-word;
+        }
+
+        .right-col {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .recipe-card {
+            background: var(--recipe-bg);
+            border: 1px solid var(--recipe-border);
+            border-left: 3px solid var(--recipe-border);
+            border-radius: 6px;
+            padding: 6px 8px;
+            flex: 0 0 auto;
+            height: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .recipe-header {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2px 8px;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 9px;
+            font-weight: 700;
+            color: var(--accent-gold);
+            margin-bottom: 3px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            flex-shrink: 0;
+        }
+
+        .recipe-content {
+            font-family: "JetBrains Mono", Consolas, monospace;
+            font-variant-ligatures: none;
+            font-size: 11.5px;
+            line-height: 1.4;
+            color: var(--card-text);
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            outline: none;
+        }
+
+        textarea.recipe-content {
+            field-sizing: content;
+            min-height: 3em;
+            width: 100%;
+            border: 0;
+            background: transparent;
+            resize: vertical;
+        }
+
+        .print-notes {
+            display: none;
+        }
+
+        .pipeline-box {
+            background: var(--box-bg);
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            padding: 5px 7px;
+            flex: 0 0 auto;
+            height: auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            gap: 3px;
+        }
+
+        .pipeline-stepper {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 1px 0 3px;
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .pipeline-stepper::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 8px;
+            right: 8px;
+            height: 2px;
+            background: var(--border-subtle);
+            z-index: 1;
+        }
+
+        .step-point {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.5px;
+            min-width: 0;
+            text-align: center;
+            overflow-wrap: anywhere;
+        }
+
+        .step-circle {
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+            background: var(--accent-emerald);
+            color: #ffffff;
+            font-size: 7.5px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 0 1.5px var(--card-bg);
+        }
+
+        .step-name {
+            font-size: 6.5px;
+            color: var(--card-text-muted);
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .tasks-mini-list {
+            column-count: 2;
+            column-gap: 6px;
+            font-size: 8px;
+            margin-top: 1px;
+            flex: 0 0 auto;
+        }
+
+        .task-row {
+            break-inside: avoid;
+            page-break-inside: avoid;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 4px;
+            padding: 1.5px 3.5px;
+            margin-bottom: 2.5px;
+            border-radius: 3px;
+            background: var(--card-bg);
+            border: 1px solid var(--border-subtle);
+            box-sizing: border-box;
+        }
+
+        .task-name {
+            color: var(--card-text);
+            flex: 1;
+            min-width: 0;
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+        }
+
+        .task-check {
+            color: var(--accent-emerald);
+            font-weight: bold;
+        }
+
+        .task-time {
+            font-family: "JetBrains Mono", monospace;
+            font-size: 8px;
+            color: var(--card-text-muted);
+            white-space: nowrap;
+            text-align: right;
+            flex-shrink: 0;
+            margin-left: auto;
+        }
+
+        .footer {
+            margin-top: 4px;
+            border-top: 1.5px solid var(--border-subtle);
+            padding-top: 4px;
+            display: flex;
+            justify-content: flex-start;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .archive-details {
+            font-size: 8px;
+            line-height: 1.3;
+            color: var(--card-text-muted);
+            font-family: "JetBrains Mono", monospace;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .footer-meta-sep {
+            color: var(--card-border);
+        }
+
+        @media screen and (max-width: 850px) {
+            .header-left {
+                flex-basis: 100%;
+            }
+
+            .header-stats {
+                text-align: left;
+            }
+
+            .content-grid {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .left-col {
+                grid-template-rows: auto auto;
+            }
+
+            .hero-photo-wrapper {
+                aspect-ratio: 4 / 3;
+            }
+        }
+
+        @media print {
+            @page {
+                size: A4 landscape;
+                margin: 8mm;
+            }
+
+            body {
+                padding: 0;
+                background: #fff;
+                print-color-adjust: exact;
+                -webkit-print-color-adjust: exact;
+            }
+
+            .no-print,
+            .hint-hide-print,
+            .recipe-card[data-empty] {
+                display: none;
+            }
+
+            .print-notes {
+                display: block;
+            }
+
+            * {
+                scrollbar-width: none;
+                pointer-events: none;
+            }
+
+            .print-page-wrapper {
+                max-width: none;
+                border-radius: 0;
+                box-shadow: none;
+            }
+
+            .card-page {
+                padding: 0;
+            }
+
+            .card-frame {
+                padding: 6px 8px;
+            }
+
+            .card-frame,
+            .header,
+            .content-grid,
+            .left-col,
+            .right-col,
+            .hero-photo-wrapper,
+            .progress-gallery-box,
+            .recipe-card,
+            .pipeline-box,
+            .task-row,
+            .thumb-item,
+            .footer {
+                break-inside: avoid;
+            }
+
+            .header {
+                gap: 6px;
+                padding-bottom: 5px;
+                margin-bottom: 6px;
+            }
+
+            .header-left {
+                flex-basis: 17rem;
+            }
+
+            .header-stats {
+                gap: 4px 8px;
+            }
+
+            .content-grid {
+                gap: 6px;
+            }
+
+            .left-col,
+            .right-col {
+                gap: 4px;
+            }
+
+            .progress-thumbs-grid {
+                grid-template-columns: repeat(auto-fill, minmax(18mm, 1fr));
+            }
+
+            .thumb-item:hover .thumb-frame {
+                transform: none;
+                border-color: var(--border-subtle);
+            }
+
+            .recipe-content {
+                max-height: none;
+                overflow: visible;
+                font-size: 8pt;
+                line-height: 1.25;
+            }
+        }
+    </style>
+</head>
+<body class="theme-light">
+    <div class="toolbar no-print">
+        <div class="toolbar-group">
+            <span class="toolbar-title">{{ tr('passport.toolbar') }}</span>
+            {% if choices %}
+            <label class="toolbar-label" for="projectSelect">{{ tr('passport.project_select') }}</label>
+            <select id="projectSelect" class="select-input">
+                {% if not project %}<option value="" selected disabled>{{ tr('passport.choose_project') }}</option>{% endif %}
+                {% for choice in choices %}
+                <option value="{{ choice.id }}"{% if project and choice.id == project.id %} selected{% endif %}>{{ choice.id }} — {{ choice.name }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+        </div>
+
+        {% if project %}
+        <div class="toolbar-group">
+            <label class="toolbar-label" for="themeSelect">{{ tr('passport.theme') }}</label>
+            <select id="themeSelect" class="select-input" style="max-width: 140px;">
+                <option value="theme-light">{{ tr('passport.theme_light') }}</option>
+                <option value="theme-dark">{{ tr('passport.theme_dark') }}</option>
+                <option value="theme-blueprint">{{ tr('passport.theme_blueprint') }}</option>
+            </select>
+
+            <label class="toolbar-label" for="formatSelect">{{ tr('passport.format') }}</label>
+            <select id="formatSelect" class="select-input" style="max-width: 130px;">
+                <option value="format-landscape">{{ tr('passport.format_landscape') }}</option>
+                <option value="format-portrait">{{ tr('passport.format_portrait') }}</option>
+                <option value="format-postcard">{{ tr('passport.format_postcard') }}</option>
+            </select>
+
+            <button type="button" class="btn btn-secondary" id="btnPhoto" title="{{ tr('passport.photo_change') }}">
+                {{ tr('passport.photo_button') }}
+            </button>
+            <input type="file" id="photoInput" accept="image/*" hidden>
+
+            <button type="button" class="btn btn-primary" id="btnPrint">{{ tr('passport.print') }}</button>
+        </div>
+        {% else %}
+        <p role="status">{{ tr('passport.no_project') }}</p>
+        {% endif %}
+    </div>
+
+    {% if project %}
+    <div class="print-page-wrapper">
+        <div class="card-page">
+            <div class="card-frame">
+                <div class="corner-notch corner-tl"></div>
+                <div class="corner-notch corner-tr"></div>
+                <div class="corner-notch corner-bl"></div>
+                <div class="corner-notch corner-br"></div>
+
+                <header class="header">
+                    <div class="header-left">
+                        <div class="brand-badge">
+                            <span class="dot"></span>
+                            <span>{{ tr('passport.brand') }}</span>
+                        </div>
+                        <h1 id="pTitle" class="project-title" contenteditable="true" spellcheck="false" title="{{ tr('passport.click_edit') }}">{{ project.name }}</h1>
+                        <div class="project-meta-pills">
+                            <span id="pId" class="pill pill-id" contenteditable="true">{{ project.id }}</span>
+                            <span id="pStatus" class="pill pill-status">{% if project.status == 'finished' %}{{ tr('passport.status_finished') }}{% else %}{{ tr(status_key) if status_key else tr('passport.unavailable') }}{% endif %}</span>
+                            <span id="pTokens" class="pill pill-tokens">{{ tr('passport.reward', n=project.token_reward or 0) }}</span>
+                            <span id="pPriority" class="pill pill-priority">{{ tr(priority_key) if priority_key else tr('passport.unavailable') }}</span>
+                        </div>
+                        {% if project.tags %}
+                        <div id="pTags" class="project-meta-pills" aria-label="{{ tr('tags.title') }}">
+                            {% for tag in project.tags %}<span class="pill pill-id project-tag">{{ tag }}</span>{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="header-right">
+                        <div class="header-stats">
+                            <div class="stat-box">
+                                <span id="pTimeSpent" class="stat-value" contenteditable="true">{{ time_spent or tr('passport.unavailable') }}</span>
+                                <span class="stat-label">{{ tr('passport.time_spent') }}</span>
+                            </div>
+                            <div class="stat-box">
+                                <span id="pTasksCount" class="stat-value" contenteditable="true">{{ tr('passport.task_count', done=done_count, total=tasks|length) }}</span>
+                                <span class="stat-label">{{ tr('passport.tasks_closed') }}</span>
+                            </div>
+                            <div class="stat-box">
+                                <span id="pCompletedAt" class="stat-value" contenteditable="true">{% if completed %}<time datetime="{{ completed }}">{{ completed }}</time>{% else %}{{ tr('passport.unavailable') }}{% endif %}</span>
+                                <span class="stat-label">{{ tr('passport.completion_date') }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <main class="content-grid">
+                    <section class="left-col">
+                        <div class="hero-photo-wrapper" id="heroPhotoWrapper">
+                            <img id="heroImg" class="hero-img"{% if hero_url %} src="{{ hero_url }}"{% else %} hidden{% endif %} alt="{{ tr('passport.photo_alt') }}">
+                            <div id="heroOverlayTag" class="hero-overlay-tag"{% if not hero_url %} hidden{% endif %}>{{ tr('passport.photo_latest') if photos else tr('passport.photo_cover') }}</div>
+                            <div id="fallbackNotice" class="photo-fallback"{% if hero_url %} hidden{% endif %}>
+                                <div>{{ tr('passport.photo_missing') }}</div>
+                                <div class="no-print">{{ tr('passport.photo_missing_hint') }}</div>
+                            </div>
+                            <button type="button" class="hero-change-btn no-print" id="heroChangeBtn" title="{{ tr('passport.photo_change') }}">{{ tr('passport.photo_change') }}</button>
+                        </div>
+
+                        <div class="progress-gallery-box">
+                            <div class="box-title">
+                                <span>{{ tr('passport.gallery') }}</span>
+                                <span class="gallery-count">{{ tr('passport.shot_count', n=photos|length) }}{% if photos %} <span class="hint-hide-print">{{ tr('passport.gallery_hint') }}</span>{% endif %}</span>
+                            </div>
+                            <div id="progressThumbs" class="progress-thumbs-grid">
+                                {% for photo in photos %}
+                                {% set caption = photo.Note or tr('passport.shot', n=loop.index) %}
+                                <button type="button" class="thumb-item" data-photo="{{ photo.Url }}" title="{{ tr('passport.photo_select') }}">
+                                    <span class="thumb-frame"><img src="{{ photo.Thumb }}" alt=""></span>
+                                    <span class="thumb-label">{{ caption }}</span>
+                                </button>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="right-col">
+                        <div class="recipe-card" id="recipeCard"{% if not project.paint_notes or not project.paint_notes.strip() %} data-empty{% endif %}>
+                            <div class="recipe-header">
+                                <label for="pPaintNotes">{{ tr('passport.materials') }}</label>
+                                <span class="recipe-hint hint-hide-print">{{ tr('passport.click_edit') }}</span>
+                            </div>
+                            <textarea id="pPaintNotes" class="recipe-content no-print" spellcheck="false" placeholder="{{ tr('passport.notes_placeholder') }}"></textarea>
+                            <div id="pPrintedNotes" class="recipe-content print-notes"></div>
+                        </div>
+
+                        <div class="pipeline-box">
+                            <div class="box-title">{{ tr('passport.stages') }}</div>
+                            <div class="pipeline-stepper" id="pipelineStepper">
+                                {% for phase in [tr('passport.phase_assembly'), tr('passport.phase_cleanup'), tr('passport.phase_primer'), tr('passport.phase_base'), tr('passport.phase_details'), tr('passport.phase_finish')] %}
+                                <div class="step-point"><div class="step-circle">✓</div><span class="step-name">{{ phase }}</span></div>
+                                {% endfor %}
+                            </div>
+                            <div id="pTaskList" class="tasks-mini-list">
+                                {% for task in tasks %}
+                                <div class="task-row">
+                                    <span class="task-name">{% if task.status == 'finished' %}<span class="task-check">✓</span> {% endif %}{{ task.task_name }}</span>
+                                    <span class="task-time">{{ duration(task.spent_min) or tr('passport.unavailable') }}</span>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </section>
+                </main>
+
+                <footer class="footer">
+                    <div class="archive-details">
+                        <span class="footer-meta-item">{{ tr('passport.database_record') }} <strong id="pDbRecord">tracker.db / #{{ project.id }}</strong></span>
+                        <span class="footer-meta-sep">•</span>
+                        <span class="footer-meta-item">{{ tr('passport.work_period') }}
+                            <strong id="pDatesRange">{% if period_start %}<time datetime="{{ period_start }}">{{ period_start }}</time> — <time datetime="{{ completed }}">{{ completed }}</time> ({{ tr('passport.days', n=period_days) }}){% else %}{{ tr('passport.unavailable') }}{% endif %}</strong>
+                        </span>
+                    </div>
+                </footer>
+            </div>
+        </div>
+    </div>
+    <script type="application/json" id="passportNotesData">{{ (project.paint_notes or '')|tojson }}</script>
+    {% endif %}
+
+    <script>window.APP_I18N = {{ i18n|tojson }};</script>
+    <script src="{{ static_url('i18n.js') }}" defer></script>
+    <script src="{{ static_url('passport.js') }}" defer></script>
+</body>
+</html>
