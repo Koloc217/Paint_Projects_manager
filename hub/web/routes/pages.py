@@ -36,6 +36,15 @@ def web_manifest():
                         media_type="application/manifest+json", headers={"Cache-Control": "no-cache"})
 
 
+@router.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    ico_path = os.path.join(BASE_DIR, "static", "favicon.ico")
+    if os.path.exists(ico_path):
+        return FileResponse(ico_path, media_type="image/x-icon", headers={"Cache-Control": "public, max-age=86400"})
+    png_path = os.path.join(BASE_DIR, "static", "icons", "favicon-32.png")
+    return FileResponse(png_path, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
 @router.get("/", response_class=HTMLResponse)
 def index(request: Request):
     lang = get_lang()
@@ -116,3 +125,4 @@ def print_card(request: Request, id: str = "", db: Session = Depends(get_db)):
         status_code=404 if id and not project else 200,
         headers={"Cache-Control": "no-store"},
     )
+
