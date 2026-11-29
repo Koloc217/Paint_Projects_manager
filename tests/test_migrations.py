@@ -129,7 +129,7 @@ def test_app_database_is_current(client):
 
 
 def test_whole_tokens_step_on_a_version_4_database(old_db):
-    """What an installation updated from the previous version goes through: only step 5 runs."""
+    """The whole-token step runs before later migrations when updating a version 4 database."""
     import sqlite3 as sq
     from hub.core import migrations as m
     con = sq.connect(old_db, isolation_level=None)
@@ -143,7 +143,7 @@ def test_whole_tokens_step_on_a_version_4_database(old_db):
     con.close()
     logs = []
     assert m.migrate(old_db, log=logs.append) == m.LATEST
-    assert [line for line in logs if line.startswith("[DB] migration")] == ["[DB] migration 5: step_5_whole_tokens done"]
+    assert next(line for line in logs if line.startswith("[DB] migration")) == "[DB] migration 5: step_5_whole_tokens done"
     assert _q(old_db, "SELECT amount, typeof(amount) FROM adjustments ORDER BY id") == \
         [(-10, "integer"), (3, "integer"), (0, "integer")]
     assert _q(old_db, "SELECT id, token, token_reward, deleted_at FROM projects ORDER BY id") == \

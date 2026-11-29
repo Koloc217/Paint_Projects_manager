@@ -30,6 +30,8 @@ MAX_TOKENS = 1_000_000          # upper bound for a reward or a start cost
 # into a pop-up answer to a button (200 characters), see TG_ALERT_LIMIT.
 MAX_PROJECT_NAME_LEN = 120
 MAX_TASK_NAME_LEN = 120
+MAX_PROJECT_TAGS = 10
+MAX_PROJECT_TAG_LEN = 30
 
 TG_ALERT_LIMIT = 200        # text of a pop-up answer to a button (answerCallbackQuery)
 # Telegram rejects a message longer than 4096 characters entirely (counted after the HTML markup is parsed).

@@ -334,6 +334,12 @@ async function newTelegramCode() {
     showToast(tr('tg.new_code_created'), 'success');
 }
 
+function syncProjectCostInput() {
+    const input = document.getElementById('cfgProjectCost');
+    input.disabled = !document.getElementById('cfgDevMode').checked;
+    input.classList.toggle('opacity-50', input.disabled);
+}
+
 function openSettingsModal(tab = 'general') {
     const langs = languagesList.length ? languagesList : [{ code: window.APP_LANG || 'ru-RU', name: tr('meta.name') }];
     document.getElementById('cfgLanguage').innerHTML = langs
@@ -346,6 +352,7 @@ function openSettingsModal(tab = 'general') {
     switchSettingsTab(tab);
     document.getElementById('cfgDevMode').checked = isDevMode;
     document.getElementById('cfgProjectCost').value = projectCost;
+    syncProjectCostInput();
     document.getElementById('cfgDeleteKeepsBalance').checked = deleteKeepsBalance;
     document.getElementById('cfgCalendarExport').checked = calendarExport;
     document.getElementById('cfgTgCleanup').value = tgCleanupMode;
@@ -368,11 +375,14 @@ function openSettingsModal(tab = 'general') {
 }
 
 async function saveSettings() {
+    const costInput = document.getElementById('cfgProjectCost');
+    const devMode = document.getElementById('cfgDevMode').checked;
+    if (devMode && (costInput.value === '' || !costInput.reportValidity())) {
+        return showToast(tr('settings.err_project_cost'), 'error');
+    }
     if (!(await tplSaveIfDirty())) return;
-    const costVal = Number(document.getElementById('cfgProjectCost').value);
     const body = {
-        dev_mode: document.getElementById('cfgDevMode').checked,
-        project_cost: isNaN(costVal) ? 10 : costVal,
+        dev_mode: devMode,
         delete_keeps_balance: document.getElementById('cfgDeleteKeepsBalance').checked,
         calendar_export: document.getElementById('cfgCalendarExport').checked,
         tg_cleanup: document.getElementById('cfgTgCleanup').value,
@@ -392,6 +402,7 @@ async function saveSettings() {
         language: document.getElementById('cfgLanguage').value,
         date_format: document.getElementById('cfgDateFormat').value
     };
+    if (devMode) body.project_cost = Number(costInput.value);
     const result = await postJson('/api/config', body);
     if (result.status === 'error') return showToast(result.message || tr('settings.err_save'), 'error');
     closeModal('settingsModal');

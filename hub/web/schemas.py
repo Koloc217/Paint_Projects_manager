@@ -1,5 +1,5 @@
 """Request bodies of the JSON API."""
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel
 
@@ -23,6 +23,10 @@ class ProjectEdit(BaseModel):
     priority: str
     estimate: Optional[str] = None
     token_reward: Optional[float] = None    # a whole number (checked by parse_token_field); None: leave the reward as is
+    tags: Any = None                         # None: keep the tags, an empty list clears them
+
+class ProjectTags(BaseModel):
+    tags: Any = None                          # validated by validate_tags to provide localized errors
 
 class ProjectRename(BaseModel):
     name: str
@@ -69,7 +73,7 @@ class DaySchedule(BaseModel):
 
 class ConfigUpdate(BaseModel):
     dev_mode: bool
-    project_cost: float = 10        # a whole number, checked by parse_token_field
+    project_cost: Optional[float] = None  # a whole number, editable only in DEV_MODE
     delete_keeps_balance: bool = True
     calendar_export: Optional[bool] = None      # None: an older page without the field, keep the setting
     tg_cleanup: Optional[str] = None            # keep_46h | latest_only | off; None keeps the setting

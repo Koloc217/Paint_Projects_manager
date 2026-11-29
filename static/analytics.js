@@ -234,7 +234,7 @@ function renderTimeChart(ct) {
 // Hall of Fame: finished projects with search (separate from the charts, so typing does not redraw them)
 function hallSpent(p) {
     const s = projectSpent(p);
-    return s.total ? `<span title="${esc(tr('time.coverage', { n: s.withTime, total: s.tasks }))}">⏱ ${tr('time.approx', { time: formatApproxMinutes(s.total) })}</span>` : '';
+    return s.total ? `<span title="${esc(tr('time.coverage', { n: s.withTime, total: s.tasks }))}">⏱ ${tr('hall.time_approx', { time: formatApproxMinutes(s.total) })}</span>` : '';
 }
 
 function renderHall() {
@@ -250,25 +250,31 @@ function renderHall() {
 
     patchList(hallContainer, hallProjs, p => p.ID, p => {
         const pTasks = projectTasks(p.ID);
-        const notesHtml = p.PaintNotes && p.PaintNotes.trim()
-            ? `<div class="mt-3 p-2.5 bg-slate-900/90 border border-amber-500/20 rounded-lg text-xs text-slate-300 font-mono whitespace-pre-wrap"><span class="text-amber-400 font-bold block mb-1">📝 ${tr('recipe.title')}:</span>${esc(p.PaintNotes)}</div>`
-            : `<div class="mt-3 text-xs text-slate-500 italic">${tr('recipe.empty')}</div>`;
+        const latest = p.Progress?.at(-1);
+        const photo = latest?.Thumb || latest?.Url || p.PhotoThumb || p.Photo;
+        const photoHtml = photo
+            ? `<img src="${esc(photo)}" alt="${esc(tr('photo.title'))}" loading="lazy" decoding="async" onload="this.parentElement.style.setProperty('--hall-photo-source', 'url(' + CSS.escape(this.currentSrc) + ')')">`
+            : `<span>📷 ${esc(tr('passport.photo_missing'))}</span>`;
 
         return `
-        <div class="bg-slate-800/90 rounded-2xl p-5 border border-emerald-500/30 shadow-lg flex flex-col justify-between">
-            <div>
+        <div class="bg-slate-800/90 rounded-2xl p-4 border border-emerald-500/30 shadow-lg flex flex-col justify-between">
+            <div class="hall-card-content">
                 <div class="flex justify-between items-start gap-2 mb-2">
                     <h3 class="text-base font-bold text-white">${esc(p.Name)}</h3>
                 </div>
-                <div class="text-xs text-slate-400 flex items-center gap-3 mb-2">
+                <div class="text-xs text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-1 mb-2">
                     <span>✅ ${tr('stats.tasks')}: ${pTasks.length}</span>
                     ${p.CompletedAt ? `<span>📅 ${tr('project.finish')}: ${formatIsoDate(p.CompletedAt)}</span>` : ''}
                     ${hallSpent(p)}
                 </div>
-                ${notesHtml}
+                <div class="hall-card-photo mt-3">${photoHtml}</div>
             </div>
-            <div class="mt-4 pt-3 border-t border-slate-700/50 flex justify-between items-center">
-                <button onclick="openProjectDetails('${p.ID}')" class="text-xs text-indigo-400 hover:text-indigo-300">${tr('project.open_card')}</button>
+            <div class="mt-3 pt-2 border-t border-slate-700/50 flex justify-between items-center">
+                <div class="flex items-center gap-2.5">
+                    <button onclick="openProjectDetails('${p.ID}')" class="text-xs text-indigo-400 hover:text-indigo-300">${tr('project.open_card')}</button>
+                    <span class="text-slate-600">·</span>
+                    <button onclick="openPrintCard('${p.ID}')" class="text-xs text-emerald-400 hover:text-emerald-300 flex items-center gap-1" title="${esc(tr('passport.open'))}">🖨️ <span>PDF</span></button>
+                </div>
                 <button onclick="updateProjectStatus('${p.ID}', 'in_work')" class="text-xs px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg transition-colors">↩️ ${tr('project.reopen')}</button>
             </div>
         </div>`;

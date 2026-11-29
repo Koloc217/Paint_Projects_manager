@@ -277,27 +277,29 @@ _edit_depth = threading.local()
 
 
 @contextlib.contextmanager
-def edit_config():
-    """Read-modify-write of config.json under a lock:
-
-        with edit_config() as cfg:
-            cfg["KEY"] = value
-
-    The file is written on exit only if something changed (and not at all if the block raises)."""
+def lock_config():
+    """Serialize settings writers, including replacement of the entire file during restore."""
     with _edit_lock:
         depth = getattr(_edit_depth, "n", 0)
         file_lock = FileLock(CONFIG_LOCK_FILE) if depth == 0 else contextlib.nullcontext()
         with file_lock:
             _edit_depth.n = depth + 1
             try:
-                _config_cache["stamp"] = None      # another process may have written the file a moment ago
-                cfg = load_config()
-                before = copy.deepcopy(cfg)
-                yield cfg
-                if cfg != before:
-                    save_config(cfg)
+                yield
             finally:
                 _edit_depth.n = depth
+
+
+@contextlib.contextmanager
+def edit_config():
+    """Read and edit settings under the writer lock. Save changes only on successful exit."""
+    with lock_config():
+        _config_cache["stamp"] = None      # another process may have written the file a moment ago
+        cfg = load_config()
+        before = copy.deepcopy(cfg)
+        yield cfg
+        if cfg != before:
+            save_config(cfg)
 
 
 def save_config(cfg: dict) -> None:

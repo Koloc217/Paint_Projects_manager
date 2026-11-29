@@ -1,4 +1,11 @@
 """Projects: creation and token cost, rename/edit rules, finishing and reopening, the trash."""
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+
+from sqlalchemy import event
+
+from hub.core.database import engine
+from hub.web.routes import projects
 from helpers import action, data, make_project, make_task, project, task
 
 
@@ -21,6 +28,43 @@ def test_not_enough_tokens(client, config):
     res = client.post("/api/projects", json={"name": "Too expensive", "priority": "Low", "token_reward": 1}).json()
     assert res["status"] == "error"
     assert data(client)["projects"] == []
+
+
+def test_concurrent_requests_cannot_spend_the_same_tokens(client, config, monkeypatch):
+    config(INITIAL_TOKENS=10)
+    first_read = Event()
+    second_started = Event()
+    compute_balance = projects.compute_balance
+
+    def pause_after_read(*args):
+        result = compute_balance(*args)
+        if first_read.is_set():
+            second_started.set()  # The second request read the old balance without a write lock.
+        else:
+            first_read.set()
+            assert second_started.wait(5)
+        return result
+
+    def starting_write(conn, cursor, statement, parameters, context, executemany):
+        if statement == "BEGIN IMMEDIATE" and first_read.is_set():
+            second_started.set()
+
+    def create(name):
+        return client.post("/api/projects", json={"name": name}).json()["status"]
+
+    monkeypatch.setattr(projects, "compute_balance", pause_after_read)
+    event.listen(engine, "before_cursor_execute", starting_write)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(create, "First")
+            assert first_read.wait(5)
+            second = pool.submit(create, "Second")
+            assert first.result(timeout=10) == "ok"
+            assert second.result(timeout=10) == "error"
+    finally:
+        event.remove(engine, "before_cursor_execute", starting_write)
+    assert balance(client) == 0
+    assert len(data(client)["projects"]) == 1
 
 
 def test_dev_mode_projects_are_free(client, config):

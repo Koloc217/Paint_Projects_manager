@@ -1,7 +1,7 @@
 """Checks of values that come from the client. Each returns (value, None) or (None, error text)."""
 import math
 
-from hub.core.constants import MAX_PROJECT_NAME_LEN, MAX_TOKENS
+from hub.core.constants import MAX_PROJECT_NAME_LEN, MAX_PROJECT_TAG_LEN, MAX_PROJECT_TAGS, MAX_TOKENS
 from hub.core.convert import parse_iso_date
 from hub.core.i18n import tr
 
@@ -16,6 +16,25 @@ def validate_name(raw, max_len=MAX_NAME_LEN, empty_key="err.project_name_empty")
     if len(name) > max_len:
         return None, tr("err.name_too_long", n=max_len)
     return name, None
+
+
+def validate_tags(raw):
+    """Keep the first spelling and order of each distinct tag."""
+    if not isinstance(raw, list):
+        return None, tr("tags.err_invalid")
+    tags, seen = [], set()
+    for value in raw:
+        if not isinstance(value, str) or not (tag := value.strip()):
+            return None, tr("tags.err_invalid")
+        if len(tag) > MAX_PROJECT_TAG_LEN:
+            return None, tr("tags.err_too_long", n=MAX_PROJECT_TAG_LEN)
+        key = tag.casefold()
+        if key not in seen:
+            seen.add(key)
+            tags.append(tag)
+            if len(tags) > MAX_PROJECT_TAGS:
+                return None, tr("tags.err_too_many", n=MAX_PROJECT_TAGS)
+    return tags, None
 
 
 def parse_token_field(value):

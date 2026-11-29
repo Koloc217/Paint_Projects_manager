@@ -61,6 +61,20 @@ def _settings(**fields) -> dict:
     return {"dev_mode": False, "project_cost": 10, **fields}
 
 
+def test_project_cost_can_only_change_with_dev_mode_enabled(client):
+    assert client.post("/api/config", json=_settings(project_cost=25)).json()["status"] == "ok"
+    assert appconfig.load_config()["PROJECT_COST"] == 10
+    assert client.post("/api/config", json=_settings(dev_mode=True, project_cost=25)).json()["status"] == "ok"
+    assert client.post("/api/config", json=_settings(dev_mode=True, project_cost=3.5)).json()["status"] == "error"
+    assert client.post("/api/config", json=_settings(dev_mode=False)).json()["status"] == "ok"
+    assert appconfig.load_config()["DEV_MODE"] is False
+    assert appconfig.load_config()["PROJECT_COST"] == 25
+    assert client.post("/api/config", json={"dev_mode": False}).json()["status"] == "ok"
+    assert appconfig.load_config()["PROJECT_COST"] == 25
+    assert client.post("/api/projects", json={"name": "Paid project"}).json()["status"] == "ok"
+    assert client.get("/api/data").json()["total_tokens"] == 75
+
+
 def test_dev_mode_switch_is_announced_in_the_bot_once(client, config, monkeypatch):
     from hub.jobs import notify
     sent = []

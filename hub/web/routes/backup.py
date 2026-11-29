@@ -28,8 +28,7 @@ _archive_lock = asyncio.Lock()       # one archive job at a time: two restores a
 
 
 def upload_limit() -> int:
-    """How big an uploaded archive may be: half of the free disk space. The other half is for what the restore
-    writes next to it (the database copy, the photos), so an upload can never fill the disk."""
+    """Reserve half the free disk space while uploading. Restore checks the unpacked size separately."""
     return shutil.disk_usage(DATA_DIR).free // 2
 
 
@@ -46,6 +45,9 @@ async def download_archive():
         os.close(fd)
         try:
             await asyncio.to_thread(archive.make_archive, path)
+        except archive.ArchiveError as e:
+            _remove_file(path)
+            return Response(tr(e.key, **e.params), status_code=409, media_type="text/plain")
         except Exception as e:
             _remove_file(path)
             print(f"[ARCHIVE] could not build the archive: {e!r}")

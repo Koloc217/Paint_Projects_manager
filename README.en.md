@@ -101,10 +101,11 @@ python tools/archive_tool.py restore archive.zip        # replace the database a
 python tools/archive_tool.py restore archive.zip --no-config   # keep the current config.json
 ```
 
-A restore checks the archive first (manifest, paths inside, database integrity) and changes nothing if something is
-wrong. The current database is saved to `backups/tracker-before-restore-<date>.db` (last 3 kept). An archive from an
-older version works (the database is migrated), one from a newer version does not. Photos that are not in the archive
-are not deleted at once: the regular check moves them to `orphans/`. On a new server: install the app, restore the
+Creating or checking an archive verifies that it contains the original photos referenced by the database snapshot.
+Restore checks the archive and stages the database, migrations and files in a temporary directory. The current database
+is saved to `backups/tracker-before-restore-<date>.db` (last 3 kept). On a write error, photos and settings are rolled
+back before replacing the live database. Older archives are migrated and newer ones are rejected. The regular check
+moves extra photos to `orphans/` later. On a new server: install the app, restore the
 archive, set up `.env` (bot token) and start.
 
 ## Stack
@@ -267,7 +268,7 @@ Password login does not break installation: `/sw.js` and `/manifest.webmanifest`
 | What | Where |
 |---|---|
 | Port and address (`PORT`, `HOST`), secrets (bot token, proxy), HTTPS | `.env` (template: `.env.example`), see "Port and address" |
-| Language, date format, project cost, deadlines to phone calendar, schedule, notifications | Settings in the UI, stored in `config.json` |
+| Language, date format, project cost (editable in DEV MODE), deadlines to phone calendar, schedule, notifications | Settings in the UI, stored in `config.json` |
 | API for external devices (`DEVICE_API`) | `config.json`, see "External devices" |
 | Password | Settings → Access; reset from the console: `python -m hub.web.auth reset` |
 | Theme background images | `static/backgrounds/`: `workbench_bg.jpg`, `synthwave_bg.jpg`, `pcb_bg.jpg` ship with the repository, `hammer_bg.jpg` you add yourself (without an image the theme draws its own background), see [static/backgrounds/README.en.md](static/backgrounds/README.en.md) |
