@@ -10,6 +10,7 @@ leaves the database exactly as it was and is retried on the next start.
     3  foreign keys: tasks, references and progress photos belong to a project (ON DELETE CASCADE)
     4  general tasks: tasks.project_id may be empty (a task outside any project)
     5  whole tokens: projects.token, projects.token_reward and adjustments.amount become INTEGER columns
+    6  project tags: an ordered JSON list on each project
 
 Rules for new steps:
 - add a function and append it to STEPS; never change or reorder a released step;
@@ -196,7 +197,15 @@ def step_5_whole_tokens(conn) -> None:
         raise RuntimeError(f"foreign key check failed after the rebuild: {bad[:5]}")
 
 
-STEPS = [step_1_baseline, step_2_time_spent, step_3_foreign_keys, step_4_general_tasks, step_5_whole_tokens]
+def step_6_project_tags(conn) -> None:
+    """Existing and new projects start with an empty tag list."""
+    _add_column(conn, "projects", "tags", "JSON NOT NULL DEFAULT '[]'")
+
+
+STEPS = [
+    step_1_baseline, step_2_time_spent, step_3_foreign_keys, step_4_general_tasks, step_5_whole_tokens,
+    step_6_project_tags,
+]
 LATEST = len(STEPS)
 
 

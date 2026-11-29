@@ -555,8 +555,20 @@
                     <button id="pdOpenWindow" onclick="openCardTab(currentOpenProjectId)" class="text-slate-400 hover:text-sky-400 p-1.5 rounded-lg hover:bg-slate-700 transition-colors" title="{{ tr('project.open_card_tab') }}">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
                     </button>
+                    <button id="pdPrintCard" onclick="openPrintCard(currentOpenProjectId)" class="text-slate-400 hover:text-emerald-400 p-1.5 rounded-lg hover:bg-slate-700 transition-colors" title="{{ tr('passport.open') }}">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    </button>
                     <button onclick="closeModal('projectDetailsModal')" class="absolute top-0 right-0 sm:static text-slate-400 hover:text-white text-3xl leading-none px-2">&times;</button>
                 </div>
+            </div>
+
+            <div id="pdTagsBox" class="mb-4 flex flex-wrap items-center gap-2">
+                <label for="pdTagInput" class="text-xs text-slate-400">{{ tr('tags.title') }}</label>
+                <div id="pdTagChips" class="flex flex-wrap items-center gap-1.5 max-w-full"></div>
+                <input id="pdTagInput" type="text" list="pdTagSuggestions" autocomplete="off" onkeydown="handleProjectTagKey(event)"
+                       title="{{ tr('tags.add_hint') }}" placeholder="{{ tr('common.add') }}"
+                       class="w-28 max-w-full text-xs bg-slate-900 border border-slate-700 text-slate-200 rounded-lg px-2 py-1 outline-none focus:border-indigo-500 [color-scheme:dark]">
+                <datalist id="pdTagSuggestions"></datalist>
             </div>
 
             <!-- Sub-tabs of the compact card: "Tasks" (recipe and tasks) and "Photos" (references and progress).

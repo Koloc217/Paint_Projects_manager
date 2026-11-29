@@ -14,8 +14,10 @@ from hub.core.i18n import tr
 from hub.core.lifecycle import set_project_status, set_stage, set_task_status, touch_project
 from hub.web.deps import get_db
 from hub.web.responses import fail
-from hub.web.schemas import (ActionPayload, PaintNotesUpdate, ProjectCreate, ProjectEdit, ProjectRename, ProjectSpent)
-from hub.web.validation import parse_date_field, parse_token_field, validate_name
+from hub.web.schemas import (
+    ActionPayload, PaintNotesUpdate, ProjectCreate, ProjectEdit, ProjectRename, ProjectSpent, ProjectTags,
+)
+from hub.web.validation import parse_date_field, parse_token_field, validate_name, validate_tags
 
 MAX_NOTES_LEN = 20000
 
@@ -114,6 +116,11 @@ def edit_project(project_id: str, data: ProjectEdit, db: Session = Depends(get_d
         reward, err = parse_token_field(data.token_reward)
         if err:
             return fail(err)
+    tags = None
+    if data.tags is not None:
+        tags, err = validate_tags(data.tags)
+        if err:
+            return fail(err)
     proj = live_project(db, project_id)
     if not proj:
         return fail(tr("err.project_not_found"))
@@ -122,9 +129,24 @@ def edit_project(project_id: str, data: ProjectEdit, db: Session = Depends(get_d
     proj.estimate = estimate
     if reward is not None:
         proj.token_reward = reward      # the balance is computed from the rewards of finished projects, so it follows
+    if tags is not None:
+        proj.tags = tags
     proj.updated_at = datetime.now()
     db.commit()
     return {"status": "ok"}
+
+@router.post("/api/projects/{project_id}/tags")
+def update_project_tags(project_id: str, data: ProjectTags, db: Session = Depends(get_db)):
+    tags, err = validate_tags(data.tags)
+    if err:
+        return fail(err)
+    proj = live_project(db, project_id)
+    if not proj:
+        return fail(tr("err.project_not_found"))
+    # Applying labels is not project progress.
+    proj.tags = tags
+    db.commit()
+    return {"status": "ok", "tags": tags}
 
 @router.post("/api/projects/{project_id}/rename")
 def rename_project(project_id: str, data: ProjectRename, db: Session = Depends(get_db)):

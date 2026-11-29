@@ -82,8 +82,12 @@ def main():
     for name, (size, margin, transparent) in ICONS.items():
         img = draw_icon(size, margin, transparent, text)
         if name == "apple-touch-icon.png":
-            img = img.convert("RGB")                          # iOS does not like transparency
-        img.save(os.path.join(OUT, name), optimize=True)
+            img.convert("RGB").save(os.path.join(OUT, name), optimize=True)  # iOS does not like transparency
+        else:
+            img.save(os.path.join(OUT, name), optimize=True)
+        if name == "favicon-32.png":
+            img.save(os.path.join(ROOT, "static", "favicon.ico"), format="ICO")
+            print("favicon.ico: 32x32 (ICO)")
         print(f"{name}: {size}x{size}")
 
 

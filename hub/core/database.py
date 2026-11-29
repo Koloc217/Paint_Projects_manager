@@ -1,7 +1,7 @@
 import os
 import uuid
 from datetime import datetime
-from sqlalchemy import create_engine, event, Column, String, DateTime, Integer, Text, ForeignKey
+from sqlalchemy import create_engine, event, Column, String, DateTime, Integer, Text, ForeignKey, JSON
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 from hub.paths import BASE_DIR, DATA_DIR      # noqa: F401  (re-exported: other modules import them from here)
@@ -55,6 +55,7 @@ class Project(Base):
     token = Column(Integer, default=0)            # what starting the project cost; tokens are whole numbers
     token_reward = Column(Integer, default=0)
     paint_notes = Column(Text, default="")  # paint mixing notes and recipes
+    tags = Column(JSON, nullable=False, server_default="[]")  # ordered user labels
     photo = Column(String, default="")      # file name of the project cover photo in photos/
     updated_at = Column(DateTime, default=datetime.now)
     completed_at = Column(DateTime, nullable=True)

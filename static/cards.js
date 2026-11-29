@@ -11,6 +11,12 @@ function openCardTab(id) {
     if (!tab) showToast(tr('toast.popup_blocked'));
 }
 
+function openPrintCard(id) {
+    const url = id ? `/print-card?id=${encodeURIComponent(id)}` : '/print-card';
+    const tab = window.open(url, `print_${id || 'sample'}`);
+    if (!tab) showToast(tr('toast.popup_blocked'));
+}
+
 function closeStandaloneWindow() {
     window.close();
     // if the browser refused to close the tab (it was not opened by the app), go back to the dashboard
@@ -36,7 +42,7 @@ async function initStandaloneCard(id) {
 // ---------- Project search ----------
 // The query is several space-separated words; all of them must match (case-insensitive, ё equals е).
 // Searches the name, id, priority, status, stage (both the stored code and its UI translation),
-// the paint recipe and the project's task names.
+// the paint recipe, tags and the project's task names.
 const searchQuery = { active: '', hall: '' };
 const STATUS_TR = { 'planned': 'status.planned', 'in_work': 'status.in_work', 'on_hold': 'status.on_hold', 'finished': 'status.finished' };
 const STAGE_TR = { 'printing': 'stage.printing', 'sanding': 'stage.sanding', 'assembly': 'stage.assembly', 'priming': 'stage.priming', 'painting': 'stage.painting', 'finishing': 'stage.finishing' };
@@ -46,7 +52,7 @@ function normSearch(s) { return String(s == null ? '' : s).toLowerCase().replace
 function projectMatches(p, query) {
     const words = normSearch(query).split(/\s+/).filter(Boolean);
     if (!words.length) return true;
-    const parts = [p.Name, p.ID, p.Priority, p.Status, p.Stage, p.PaintNotes];
+    const parts = [p.Name, p.ID, p.Priority, p.Status, p.Stage, p.PaintNotes, ...(p.Tags || [])];
     if (STATUS_TR[p.Status]) parts.push(tr(STATUS_TR[p.Status]));
     if (STAGE_TR[p.Stage]) parts.push(tr(STAGE_TR[p.Stage]));
     projectTasks(p.ID).forEach(t => parts.push(t.Task));
@@ -353,12 +359,96 @@ async function editProjectExtraSpent(projectId) {
     loadData();
 }
 
+const pendingProjectTags = new Set();
+
+function renderProjectTags(project) {
+    const tags = project.Tags || [];
+    document.getElementById('pdTagChips').innerHTML = tags.map((tag, index) => {
+        const remove = esc(tr('tags.remove', { tag }));
+        return `<span class="inline-flex items-center gap-1 max-w-full px-2 py-0.5 bg-slate-700 text-slate-200 rounded-lg text-xs">
+            <span class="min-w-0 break-words">${esc(tag)}</span>
+            <button type="button" class="shrink-0 px-1 text-slate-400 hover:text-white" title="${remove}" aria-label="${remove}" onclick="removeProjectTag(${index})">&times;</button>
+        </span>`;
+    }).join('');
+
+    const used = new Set(tags.map(tag => tag.toLowerCase()));
+    const options = document.createDocumentFragment();
+    for (const other of currentProjects) {
+        for (const tag of other.Tags || []) {
+            const key = tag.toLowerCase();
+            if (used.has(key)) continue;
+            used.add(key);
+            options.append(new Option(tag, tag));
+        }
+    }
+    document.getElementById('pdTagSuggestions').replaceChildren(options);
+}
+
+async function saveProjectTags(project, tags) {
+    const id = project.ID;
+    if (pendingProjectTags.has(id)) return false;
+    pendingProjectTags.add(id);
+    try {
+        const result = await postJson(`/api/projects/${encodeURIComponent(id)}/tags`, { tags });
+        if (result.status !== 'ok') {
+            showToast(result.message || tr('err.save_failed'), 'error');
+            return false;
+        }
+        const saved = currentProjects.find(p => p.ID === id);
+        if (saved) {
+            saved.Tags = result.tags;
+            if (currentOpenProjectId === id) renderProjectTags(saved);
+        }
+        loadData(true);
+        return true;
+    } finally {
+        pendingProjectTags.delete(id);
+    }
+}
+
+async function handleProjectTagKey(event) {
+    if (!['Enter', 'Escape'].includes(event.key)) return;
+    event.stopPropagation();
+    if (event.isComposing) return;
+    event.preventDefault();
+    const input = event.currentTarget;
+    if (event.key === 'Escape') {
+        input.value = '';
+        return;
+    }
+    const project = currentProjects.find(p => p.ID === currentOpenProjectId);
+    if (!project || pendingProjectTags.has(project.ID)) return;
+    const draft = input.value;
+    const tag = draft.trim();
+    if (!tag) {
+        if (draft) showToast(tr('tags.err_invalid'), 'error');
+        return;
+    }
+    const tags = project.Tags || [];
+    if (tags.some(value => value.toLowerCase() === tag.toLowerCase())) {
+        input.value = '';
+        return;
+    }
+    if (await saveProjectTags(project, [...tags, tag]) &&
+        currentOpenProjectId === project.ID && input.value === draft) input.value = '';
+}
+
+function removeProjectTag(index) {
+    const project = currentProjects.find(p => p.ID === currentOpenProjectId);
+    if (!project || !project.Tags?.[index]) return;
+    saveProjectTags(project, project.Tags.filter((_, tagIndex) => tagIndex !== index));
+}
+
 function openProjectDetails(projectId) {
-    if (cardTabProjectId !== projectId) cardTab = 'main';
+    if (cardTabProjectId !== projectId) {
+        cardTab = 'main';
+        document.getElementById('pdTagInput').value = '';
+    }
     cardTabProjectId = projectId;
     currentOpenProjectId = projectId;
     const project = currentProjects.find(p => p.ID === projectId);
     if (!project) return;
+    renderProjectTags(project);
     const titleEl = document.getElementById('pdTitle');
     document.getElementById('pdTitleText').innerText = project.Name;
     titleEl.title = project.Name;          // the full name on hover when it is longer than two lines

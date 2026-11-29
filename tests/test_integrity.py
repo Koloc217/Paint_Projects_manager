@@ -135,3 +135,11 @@ def test_data_etag(client):
     make_project(client)                                            # any change gives a new ETag
     changed = client.get("/api/data", headers={"If-None-Match": etag})
     assert changed.status_code == 200 and changed.headers["etag"] != etag
+
+
+def test_favicon(client):
+    resp = client.get("/favicon.ico")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] in ("image/x-icon", "image/vnd.microsoft.icon", "image/png")
+    assert "max-age=86400" in resp.headers["cache-control"]
+
