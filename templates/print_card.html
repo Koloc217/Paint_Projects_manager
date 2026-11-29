@@ -189,6 +189,21 @@
         }
 
         @media screen {
+            body.format-landscape .print-page-wrapper {
+                max-width: 297mm;
+                container-type: inline-size;
+            }
+
+            body.format-landscape .card-page {
+                min-block-size: calc(100cqw * 210 / 297);
+                display: grid;
+            }
+
+            body.format-landscape .card-frame {
+                display: grid;
+                grid-template-rows: auto 1fr auto;
+            }
+
             body.format-portrait .print-page-wrapper,
             body.format-postcard .print-page-wrapper {
                 max-width: 210mm;
@@ -865,7 +880,7 @@
         }
     </style>
 </head>
-<body class="theme-light">
+<body class="theme-light format-landscape">
     <div class="toolbar no-print">
         <div class="toolbar-group">
             <span class="toolbar-title">{{ tr('passport.toolbar') }}</span>
