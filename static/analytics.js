@@ -253,11 +253,11 @@ function renderHall() {
         const latest = p.Progress?.at(-1);
         const photo = latest?.Thumb || latest?.Url || p.PhotoThumb || p.Photo;
         const photoHtml = photo
-            ? `<img src="${esc(photo)}" alt="${esc(tr('photo.title'))}" loading="lazy" class="block mt-3 w-full object-contain rounded-lg bg-slate-950" style="height: 9rem">`
+            ? `<img src="${esc(photo)}" alt="${esc(tr('photo.title'))}" loading="lazy" class="block mt-3 w-full object-contain rounded-lg bg-slate-950" style="height: 8rem">`
             : '';
 
         return `
-        <div class="bg-slate-800/90 rounded-2xl p-5 border border-emerald-500/30 shadow-lg flex flex-col justify-between">
+        <div class="bg-slate-800/90 rounded-2xl p-4 border border-emerald-500/30 shadow-lg flex flex-col justify-between">
             <div>
                 <div class="flex justify-between items-start gap-2 mb-2">
                     <h3 class="text-base font-bold text-white">${esc(p.Name)}</h3>
@@ -269,7 +269,7 @@ function renderHall() {
                 </div>
                 ${photoHtml}
             </div>
-            <div class="mt-4 pt-3 border-t border-slate-700/50 flex justify-between items-center">
+            <div class="mt-3 pt-2 border-t border-slate-700/50 flex justify-between items-center">
                 <div class="flex items-center gap-2.5">
                     <button onclick="openProjectDetails('${p.ID}')" class="text-xs text-indigo-400 hover:text-indigo-300">${tr('project.open_card')}</button>
                     <span class="text-slate-600">·</span>
