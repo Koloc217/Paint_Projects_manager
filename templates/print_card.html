@@ -588,16 +588,23 @@
         }
 
         textarea.recipe-content {
-            field-sizing: content;
-            min-height: 3em;
+            flex: 1;
+            min-block-size: 0;
             width: 100%;
             border: 0;
             background: transparent;
-            resize: vertical;
+            overflow: auto;
+            resize: none;
         }
 
         .print-notes {
             display: none;
+        }
+
+        @media screen {
+            .recipe-card {
+                block-size: 12rem;
+            }
         }
 
         .pipeline-box {
